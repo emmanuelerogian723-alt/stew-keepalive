@@ -1,0 +1,27 @@
+name: stew-keepalive
+# Keeps the Stew WhatsApp bridge awake on Render's free tier, which sleeps a
+# service after 15 minutes without inbound traffic and takes the WhatsApp
+# connection down with it. Three pings per run, every 10 minutes, so coverage
+# survives GitHub's occasional schedule delay. Public repo, so Actions minutes
+# are free and no credentials are stored here.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: stew-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Ping Stew heartbeat
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -sS -m 55 -o /dev/null -w "%{http_code}" https://stew-agent.onrender.com/heartbeat || echo 000)
+            echo "ping $i: HTTP $code at $(date -u +%H:%M:%SZ)"
+            if [ "$i" -lt 3 ]; then sleep 240; fi
+          done
